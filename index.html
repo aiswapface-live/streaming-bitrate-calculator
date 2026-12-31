@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Streaming Bitrate Calculator</title><meta name="description" content="Calculate OBS video bitrate and sustained upload requirements for Twitch, YouTube and custom streams."><link rel="stylesheet" href="styles.css"><script defer src="calculator.js"></script><script defer src="app.js"></script></head>
+<body><main><header><p>FREE · OFFLINE-CAPABLE · OPEN SOURCE</p><h1>Streaming Bitrate Calculator for OBS</h1><p>Estimate the video bitrate to enter in OBS and the sustained upload bandwidth it needs. Works locally, without an account.</p></header><noscript><p>Enable JavaScript to use this calculator.</p></noscript><div data-calculator><div class="sbc" data-sbc>
+  <form class="sbc-grid" novalidate data-form>
+    <div class="sbc-inputs sf-panel">
+      <fieldset class="sbc-field">
+        <legend>Platform</legend>
+        <div class="sbc-seg">
+          <label><input type="radio" name="sbc-platform" value="twitch" checked><span>Twitch</span></label>
+          <label><input type="radio" name="sbc-platform" value="youtube"><span>YouTube Live</span></label>
+          <label><input type="radio" name="sbc-platform" value="custom"><span>Custom</span></label>
+        </div>
+      </fieldset>
+
+      <div class="sbc-two">
+        <fieldset class="sbc-field">
+          <legend>Output resolution</legend>
+          <div class="sbc-seg">
+            <label><input type="radio" name="sbc-res" value="720"><span>720p</span></label>
+            <label><input type="radio" name="sbc-res" value="1080" checked><span>1080p</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="sbc-field">
+          <legend>Frame rate</legend>
+          <div class="sbc-seg">
+            <label><input type="radio" name="sbc-fps" value="30"><span>30 fps</span></label>
+            <label><input type="radio" name="sbc-fps" value="60" checked><span>60 fps</span></label>
+          </div>
+        </fieldset>
+      </div>
+      <p class="sbc-hint sbc-scope">One H.264 video stream with AAC audio. HEVC, AV1, HDR and multistreaming are not covered.</p>
+
+      <div class="sbc-field">
+        <label for="sbc-v">Target video bitrate <span class="sbc-unit">kbps</span></label>
+        <input id="sbc-v" name="v" type="number" inputmode="decimal" min="1" step="any" value="6000" aria-describedby="sbc-v-hint sbc-v-err">
+        <p class="sbc-hint" id="sbc-v-hint" data-v-hint></p>
+        <button type="button" class="sf-link sbc-use-preset" data-use-preset="v" hidden>Use preset</button>
+        <p class="sbc-err" id="sbc-v-err" data-err="v"></p>
+      </div>
+
+      <div class="sbc-field">
+        <label for="sbc-a">Audio bitrate <span class="sbc-unit">kbps</span></label>
+        <input id="sbc-a" name="a" type="number" inputmode="decimal" min="1" step="any" value="160" aria-describedby="sbc-a-hint sbc-a-err">
+        <p class="sbc-hint" id="sbc-a-hint" data-a-hint></p>
+        <button type="button" class="sf-link sbc-use-preset" data-use-preset="a" hidden>Use preset</button>
+        <p class="sbc-err" id="sbc-a-err" data-err="a"></p>
+      </div>
+
+      <div class="sbc-two sbc-two-net">
+        <div class="sbc-field">
+          <label for="sbc-u">Measured upload <span class="sbc-unit">Mbps</span> <span class="sbc-opt">optional</span></label>
+          <input id="sbc-u" name="u" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 10" aria-describedby="sbc-u-hint sbc-u-err">
+          <p class="sbc-err" id="sbc-u-err" data-err="u"></p>
+        </div>
+        <div class="sbc-field">
+          <label for="sbc-e">Other simultaneous uploads <span class="sbc-unit">Mbps</span></label>
+          <input id="sbc-e" name="e" type="number" inputmode="decimal" min="0" step="any" value="0" aria-describedby="sbc-e-hint sbc-e-err">
+          <p class="sbc-err" id="sbc-e-err" data-err="e"></p>
+        </div>
+      </div>
+      <p class="sbc-hint" id="sbc-u-hint">Upload: a sustained speed-test result. Leave it empty to see only what you need.</p>
+      <p class="sbc-hint" id="sbc-e-hint">Other uploads: anything sending data while OBS streams, such as a video call or backup. A browser cloud face swap sends your camera to the cloud while OBS sends the broadcast, so both count; the swapped video coming back is download and does not. Use a measured value (for example from Task Manager or Activity Monitor). Enter each stream once; the tool adds no overhead to this number.</p>
+
+      <details class="sbc-adv" data-adv>
+        <summary>Advanced: headroom and overhead</summary>
+        <div class="sbc-two">
+          <div class="sbc-field">
+            <label for="sbc-r">Headroom <span class="sbc-unit">% kept free</span></label>
+            <input id="sbc-r" name="r" type="number" inputmode="decimal" min="0" max="90" step="any" value="25" aria-describedby="sbc-r-hint sbc-r-err">
+            <p class="sbc-err" id="sbc-r-err" data-err="r"></p>
+          </div>
+          <div class="sbc-field">
+            <label for="sbc-o">Stream overhead <span class="sbc-unit">%</span></label>
+            <input id="sbc-o" name="o" type="number" inputmode="decimal" min="0" max="50" step="any" value="5" aria-describedby="sbc-o-hint sbc-o-err">
+            <p class="sbc-err" id="sbc-o-err" data-err="o"></p>
+          </div>
+        </div>
+        <p class="sbc-hint" id="sbc-r-hint">Headroom is the share of your upload left unused for network swings (25% means everything may use 75% of the line).</p>
+        <p class="sbc-hint" id="sbc-o-hint">Overhead covers RTMP/TCP/IP packaging on top of the OBS stream. Both defaults are this tool's planning assumptions, not platform rules.</p>
+      </details>
+
+      <div class="sbc-actions">
+        <button type="button" class="sf-btn" data-copy aria-describedby="sbc-copy-why">Copy settings</button>
+        <button type="button" class="sf-btn sf-btn-ghost" data-reset>Reset all</button>
+        <p class="sbc-copy-why" id="sbc-copy-why" data-copy-why></p>
+        <p class="sbc-copy-msg" role="status" data-copy-msg></p>
+      </div>
+      <p class="sbc-privacy">Calculator only: no speed test, no camera or microphone access, no sign-in or credits. Your inputs stay in this browser.</p>
+    </div>
+
+    <section class="sbc-results sf-monitor" aria-labelledby="sbc-results-title" data-results>
+      <div class="sf-monitor-top"><h2 class="sbc-results-h" id="sbc-results-title">Your stream plan</h2><span class="sbc-tag" data-tag>Twitch · 1080p60</span></div>
+      <div class="sbc-invalid" data-invalid hidden role="status" aria-live="polite">
+        <p class="sbc-invalid-title">No result: check these fields</p>
+        <ul data-invalid-list></ul>
+      </div>
+      <div data-ok>
+        <div class="sbc-status" data-status data-state="unchecked" role="status" aria-live="polite">
+          <span class="sbc-status-icon" aria-hidden="true" data-status-icon>?</span>
+          <span><b data-status-title>Upload not checked.</b><span data-status-text></span></span>
+        </div>
+
+        <div class="sbc-main" data-main tabindex="-1">
+          <div class="sbc-main-cell">
+            <p class="sbc-k">Video Bitrate to enter in OBS</p>
+            <p class="sbc-big"><span data-rec>6,000</span> <small data-rec-unit>kbps</small></p>
+          </div>
+          <div class="sbc-main-cell" data-rec-up-wrap>
+            <p class="sbc-k">Upload needed for this setting</p>
+            <p class="sbc-big sbc-big-2"><span data-rec-up>8.63 Mbps</span></p>
+          </div>
+          <p class="sbc-main-note" data-rec-note></p>
+          <div class="sbc-alts" data-alts hidden></div>
+        </div>
+
+        <div class="sbc-target">
+          <p><b>Your target:</b> <span data-target></span></p>
+          <p data-upline></p>
+        </div>
+
+        <table class="sbc-break">
+          <caption data-break-cap>Breakdown for this setting</caption>
+          <tbody>
+            <tr><th scope="row">Video + audio</th><td data-out="va"></td></tr>
+            <tr><th scope="row">Stream upload with overhead</th><td data-out="w"></td></tr>
+            <tr><th scope="row">Other uploads</th><td data-out="e"></td></tr>
+            <tr><th scope="row">Total upload in use</th><td data-out="total"></td></tr>
+            <tr><th scope="row">Upload needed</th><td data-out="need"></td></tr>
+            <tr><th scope="row">Stream data per hour</th><td data-out="gb"></td></tr>
+            <tr data-gb-total-row hidden><th scope="row">All uploads per hour</th><td data-out="gbtotal"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sbc-where">
+        <p><b>In OBS:</b> <span class="sbc-path">Settings → Output → Streaming</span>. Enter the video value in <i>Video Bitrate</i> (Simple mode) or <i>Bitrate</i> (Advanced mode); audio is beside it in Simple mode and on the Audio tab in Advanced mode. Use CBR.</p>
+        <p><b>Then test:</b> stream a few minutes of your real scene and watch for dropped frames. A speed test shows a short peak, not hours of steady upload.</p>
+      </div>
+    </section>
+  </form>
+
+  <div class="sbc-mini" data-mini aria-hidden="true" hidden>
+    <span><small>OBS video</small><b data-mini-rec>6,000 kbps</b></span>
+    <span><small>Upload needed</small><b data-mini-up>8.63 Mbps</b></span>
+    <span data-mini-state data-state="unchecked"><small>Status</small><b data-mini-fit>Not checked</b></span>
+  </div>
+</div>
+</div>
+<section class="doc"><h2>Using the calculator</h2><p>Choose a platform, resolution and frame rate. Enter sustained upload speed if known, and separately enter other concurrent uploads. The recommendation is a planning estimate; run a real stream to check stability.</p><p>Only one H.264 stream with AAC audio is covered. Default overhead (5%) and headroom (25%) are assumptions, not platform rules. See the README for formulas and sources.</p><p><a href="https://aiswapface.live/tools/streaming-bitrate-calculator">Hosted calculator</a> · <a href="https://aiswapface.live/guides/obs-face-swap">OBS guide</a></p></section>
+</main></body></html>
+
