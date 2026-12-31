@@ -1,0 +1,22 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {plan, decide, ceil2, floor50, PRESETS} = require('../calculator.js');
+const base = {platform:'twitch',res:'1080',fps:'60',V:6000,A:160,U:null,E:0,R:.25,O:.05,rPct:25,oPct:5};
+const calc = changes => decide({...base,...changes});
+const close = (actual, expected) => assert.ok(Math.abs(actual-expected)<1e-8, String(actual)+' != '+expected);
+
+test('default exact stream, upload and data',()=>{const d=calc({});assert.equal(d.state,'unchecked');assert.equal(d.rec,6000);close(d.target.W,6.468);close(d.target.need,8.624);assert.equal(ceil2(d.target.need),8.63);close(d.target.gbStream,2.9106);});
+test('measured 10 Mbps preserves target',()=>{const d=calc({U:10});assert.equal(d.state,'fit');assert.equal(d.rec,6000);});
+test('measured 8 Mbps adjusts to safe 50 kbps multiple',()=>{const d=calc({U:8});assert.equal(d.state,'adjusted');assert.equal(d.rec,5550);assert.equal(ceil2(plan({...base,U:8},d.rec).need),8);});
+test('other uploads not charged overhead twice',()=>{const d=calc({E:2});assert.equal(ceil2(d.target.need),11.30);close(d.target.total,8.468);close(d.target.gbTotal,3.8106);});
+test('exact budget uses no extra rounding',()=>{const d=calc({U:8.624});assert.equal(d.state,'fit');assert.equal(d.rec,6000);});
+test('YouTube 1080p60 below 6000 suggests other rows',()=>{const d=calc({platform:'youtube',V:17000,A:128,U:8});assert.equal(d.state,'switch');assert.equal(d.rec,null);assert.ok(d.alts.some(x=>x.key==='1080-30'));assert.ok(d.alts.some(x=>x.key==='720-60'));});
+test('YouTube lower row respects 5000 minimum',()=>{const d=calc({platform:'youtube',fps:'30',V:14000,A:128,U:8});assert.equal(d.state,'adjusted');assert.equal(d.rec,5550);assert.equal(ceil2(plan({...base,platform:'youtube',A:128,U:8},d.rec).need),7.95);});
+test('YouTube target below minimum without measured speed',()=>{const d=calc({platform:'youtube',V:5500,A:128});assert.equal(d.state,'targetlow');assert.equal(d.rec,null);assert.equal(d.unverified,true);assert.ok(d.alts.some(x=>x.key==='1080-30'));});
+test('YouTube impossible upload does not recommend',()=>{const d=calc({platform:'youtube',V:17000,A:128,U:2});assert.equal(d.state,'none');assert.equal(d.rec,null);});
+test('all usable bandwidth consumed by other uploads',()=>{const d=calc({U:10,E:7.5});assert.equal(d.state,'none');assert.equal(d.budget,0);assert.equal(d.rec,null);});
+test('Twitch and custom enforce 500 planning floor',()=>{for(const platform of ['twitch','custom']){assert.equal(calc({platform,V:499}).state,'targetlow');assert.equal(calc({platform,V:500}).state,'unchecked');}});
+test('custom zero overhead and headroom',()=>{const d=calc({platform:'custom',V:1000,A:100,U:1.1,O:0,R:0});assert.equal(d.state,'fit');assert.equal(d.target.need,1.1);});
+test('safe rounding for fractional boundary',()=>{assert.equal(ceil2(8.624),8.63);assert.equal(ceil2(8),8);assert.equal(floor50(5554.99),5550);assert.equal(floor50(6000),6000);});
+test('actual source preset rows and audio',()=>{assert.deepEqual(Object.values(PRESETS.twitch.rows).map(r=>r.rec),[6000,4500,4500,3000]);assert.deepEqual(Object.values(PRESETS.youtube.rows).map(r=>r.min),[6000,5000,3000,3000]);assert.equal(PRESETS.twitch.audioMax,160);assert.equal(PRESETS.youtube.audio,128);});
+test('every YouTube preset budget obeys minimum or no recommendation',()=>{for(const [key,row] of Object.entries(PRESETS.youtube.rows)){const [res,fps]=key.split('-');for(const U of [1,3,5,8,15,30]){const i={...base,platform:'youtube',res,fps,V:row.rec,A:128,U};const d=decide(i);if(d.rec!==null){assert.ok(d.rec>=row.min);assert.ok(plan(i,d.rec).need<=U+1e-8);}}}});
